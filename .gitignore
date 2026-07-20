@@ -1,0 +1,38 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+Thumbs.db
+*.pem
+.vscode/
+.idea/
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# env files
+.env
+.env*.local
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# Claude Code local state — personal tool permissions and runtime lock files, not meant
+# to be shared across machines/collaborators (.claude/settings.json itself, if ever added
+# for team-wide shared config, is NOT covered by this and would still be committed).
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

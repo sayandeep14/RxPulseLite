@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@layer components {
+  .input {
+    width: 100%;
+    border-radius: 0.625rem;
+    border: 1px solid #e2e8f0;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .input:focus {
+    border-color: #0f766e;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+  }
+
+  .text-gradient {
+    background: linear-gradient(90deg, #0f766e 0%, #14b8a6 50%, #06b6d4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .glass {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+}
+
+/* ECG loading trace */
+.ecg-trace {
+  stroke-dasharray: 90;
+  stroke-dashoffset: 90;
+  animation: ecg-draw 1.4s ease-in-out infinite;
+}
+@keyframes ecg-draw {
+  0% {
+    stroke-dashoffset: 90;
+    opacity: 0.3;
+  }
+  45% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  70% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -90;
+    opacity: 0.3;
+  }
+}
+
+/* Slow float for decorative elements */
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.animate-float-slow {
+  animation: float-slow 6s ease-in-out infinite;
+}
+
+/* ---- Custom cursor ---- */
+body.cursor-none,
+body.cursor-none * {
+  cursor: none !important;
+}
+.cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #5eead4;
+  box-shadow: 0 0 12px 2px rgba(94, 234, 212, 0.8);
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform;
+}
+.cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(94, 234, 212, 0.45);
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform;
+}
+
+/* ---- Readability scrim behind hero text ---- */
+.text-scrim {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(880px, 94vw);
+  height: 620px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 60% 55% at center,
+    rgba(4, 20, 27, 0.72) 0%,
+    rgba(4, 20, 27, 0.5) 42%,
+    rgba(4, 20, 27, 0) 72%
+  );
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at center, #000 42%, transparent 72%);
+  mask-image: radial-gradient(ellipse 60% 55% at center, #000 42%, transparent 72%);
+}
+
+/* ---- Ambient pulsing glow ---- */
+@keyframes aurora-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.08);
+  }
+}
+.aurora-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  pointer-events: none;
+  animation: aurora-pulse 8s ease-in-out infinite;
+}
+
+@media print {
+  aside,
+  .print\:hidden {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}
