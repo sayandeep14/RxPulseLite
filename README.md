@@ -1,96 +1,140 @@
-# RxPulse (POC)
+# 🩺 RxPulse Lite
 
-An AI clinical decision-support tool for doctors: intake a patient's complaint, let the
-assistant ask follow-up questions until confident, review/edit its suggested diagnosis and
-prescription, then e-sign to finalize. Everything a doctor sees from the AI is a suggestion —
-nothing is saved as a real prescription until they review and e-sign it.
+**An AI co-pilot for the doctor's desk — from "what's wrong with me?" to a signed, shareable prescription, in one guided conversation.**
 
-This is a proof-of-concept scoped for a handful of doctors (4-5 accounts), not the full product
-described in `doc.md`. Out of scope for now: imaging/pathology analysis, doctor-to-doctor
-referrals, student practice cases, and the social feed.
+**🔗 Live: [rxpulselite.vercel.app](https://rxpulselite.vercel.app/)**
 
-## Stack
+RxPulse Lite sits between a patient's complaint and a doctor's pen. A patient describes what's
+wrong, an AI asks the follow-up questions a good clinician would ask, and by the time the doctor
+opens the case they're not staring at a blank chat — they're reviewing a structured assessment,
+a suggested diagnosis, and a draft prescription, ready to edit and e-sign. **The AI never
+prescribes anything on its own** — every suggestion is a starting point the doctor reviews,
+edits, and is legally/professionally accountable for before it becomes real.
 
-- Next.js (App Router), modular structure — real pages per route, resource-based API routes, and
-  shared libs on both sides.
-- Postgres (Neon) via `@neondatabase/serverless` — tables are created automatically on first
-  request, no migration step needed.
-- Multi-provider AI (Claude / OpenAI / Gemini) via structured tool-use for the clinical Q&A/assessment,
-  with a curated 3-tier (fast/balanced/deep) model catalog per provider — see `lib/ai-models.ts`.
-  Each doctor sets a default provider+model in Settings and can override it per consultation; the
-  choice is pinned to that consultation so it stays consistent even if the default changes later.
-- Auth: email + password (bcrypt) with a JWT session cookie. Each doctor also sets a 4-digit PIN
-  used to e-sign prescriptions.
-- 3D + motion: React Three Fiber + Drei + `@react-three/postprocessing` (bloom) power the ECG-pulse
-  hero scene; framer-motion handles UI micro-animations.
-- Profile: each doctor gets an auto-generated username at signup (editable later in Settings, once
-  every 6 months — see `lib/username.ts`).
-- Prescriptions render server-side as real PDFs via `@react-pdf/renderer` (`lib/pdf/PrescriptionPdf.tsx`,
-  served from `/api/prescriptions/[id]/pdf`) — no headless browser, no print-to-PDF malformation.
-- LinkedIn-style profile: bio, designation, license number, skills/languages (tag inputs), avatar
-  (client-resized to a small base64 JPEG, no external storage needed), education & work experience
-  (full CRUD, `doctor_education`/`doctor_experience` tables). Phone is OTP-verified via Twilio
-  Verify (Twilio owns code generation/expiry/attempts); a secondary public email is verified via
-  a Resend magic link consumed at `/verify-email`. See `lib/sms.ts`, `lib/email.ts`.
-- Prescriptions show the presenting symptoms/history that led to the diagnosis (derived live from
-  the linked consultation transcript — see `lib/consultation-summary.ts`), and carry a unique QR
-  code (`prescriptions.share_token`) linking to a public, patient-facing view at `/rx/[token]`.
-  A patient scans it, verifies with an OTP to their own phone (Twilio Verify) or email (Resend,
-  custom OTP), and sees only that one prescription plus a cleaned chat transcript (no internal AI
-  reasoning notes) for one hour — no other data, patients, or app access. The doctor's own verified
-  phone/email also unlocks it, for QA. See `lib/rx-share.ts`, `lib/guest-session.ts`.
+Built as a focused proof-of-concept (a handful of doctor accounts), but the clinical loop —
+intake → assessment → review → e-sign → share — is fully real, not a mockup.
 
-## Project layout
+---
+
+## ✨ What it actually does
+
+### 🧠 AI-guided intake, not a form
+A patient (or the doctor, on their behalf) describes a complaint in plain language. The AI keeps
+asking targeted follow-up questions — the way a doctor would — until it's confident enough to
+propose a diagnosis, a differential, and a suggested prescription. Doctors choose their AI
+provider and "speed vs. depth" tier per consultation — **Claude, OpenAI, and Gemini** are all
+supported, fast/balanced/deep, picked once in Settings and overridable per case.
+
+### 💊 Prescriptions doctors actually trust
+- **Never auto-saved** — every AI suggestion lands on a review screen first. The doctor edits
+  freely, then **e-signs with a personal PIN** before anything becomes an official prescription.
+- **Smart brand picker** — instead of typing a generic drug name, doctors get an AI-curated,
+  cached list of real market brands, ranked by drug class first and doctor's own past choices
+  second, with fuzzy manufacturer matching baked in.
+- **Real PDFs, generated server-side** — a proper prescription document, not a browser print
+  dialog, complete with the symptoms and history that justified the diagnosis.
+- **QR-code sharing** — every prescription gets a shareable QR code linking to a one-time,
+  OTP-verified public view, so a patient (or a pharmacist) can pull it up without ever logging
+  into the app or seeing any other patient data.
+
+### 🩻 A second opinion, one click away
+Doctors can **refer a case to a colleague** for review or **co-sign a prescription** together —
+built for the everyday reality that not every case is a solo call.
+
+### 🧬 A memory across visits
+Every patient's history — past consultations, diagnoses, prescriptions — is searchable and
+semantically linked (via vector embeddings) so the AI can surface *relevant* prior context for a
+new visit, not just a flat timeline. It's a shared knowledge base across the doctors on the
+platform, not siloed per account.
+
+### 📍 Find the right doctor nearby
+Patients can discover doctors by specialty and **real distance**, not just a list — location data
+is only ever requested once a patient is signed in, so anonymous visitors still see a clean,
+privacy-respecting experience.
+
+### 🛠️ A real back office
+A dedicated admin panel to manage doctor and patient accounts — deactivate, delete, and audit —
+with full clinical data visibility kept strictly view-only.
+
+### 👤 A profile worth having
+LinkedIn-style doctor profiles: bio, designation, verified license number, skills, languages,
+education and work history, plus **phone and email verification** (Twilio + Resend) so a
+patient can trust who they're talking to.
+
+### 🎨 An interface that doesn't feel like a hospital form
+A 3D, animated ECG-pulse landing scene (React Three Fiber) and smooth micro-interactions
+(Framer Motion) — because clinical software doesn't have to look like 2009.
+
+---
+
+## 🧭 The doctor's journey
 
 ```
-app/
-  page.tsx                     public immersive landing (redirects logged-in doctors to /dashboard)
-  login/                       Patient (coming-soon) + Doctor login, 3D backdrop
-  (dashboard)/                 auth-gated shell (Navbar + PatientSidebar)
-    dashboard/                 dashboard home  (/dashboard)
-    patients/new, patients/[id]
-    consultations/[id], consultations/[id]/review
-    prescriptions/[id]
-  api/                         resource routes: auth/*, patients, patients/[id],
-                               patients/[id]/consultations, consultations/[id] (+/messages,/sign),
-                               prescriptions/[id]
-components/                    Navbar, PatientSidebar, ConsultationChat, AnswerComposer, ModelPicker,
-                               AssessmentReviewForm, ESignPanel, PrescriptionDocument, PatientForm,
-                               ui/Button, three/PulseScene, …
-lib/                           db, session, username, ai/ (per-provider callers), ai-models (catalog),
-                               pdf/PrescriptionPdf (react-pdf template), types, api-utils (server)
-                               + api-client, ui (client)
+Patient describes symptoms
+        │
+        ▼
+AI asks smart follow-up questions  ──►  builds structured case context
+        │
+        ▼
+AI proposes diagnosis + draft prescription
+        │
+        ▼
+Doctor reviews, edits, optionally loops in a colleague (referral / co-sign)
+        │
+        ▼
+Doctor e-signs with their PIN  ──►  real PDF prescription generated
+        │
+        ▼
+Patient gets a QR code → OTP-verified, self-expiring view of just their prescription
 ```
 
-> Note on Theatre.js: it was intentionally skipped. Its value is the visual studio editor for
-> authoring scrubbed animation sequences; for the ECG/particle scene a hand-tuned `useFrame` loop is
-> lighter and more reliable. R3F + Drei + postprocessing + framer-motion cover the immersive feel.
+---
 
-## Local setup
+## 🏗️ Under the hood
+
+| Layer | Choice |
+|---|---|
+| **Framework** | Next.js (App Router), fully modular — real pages per route, resource-based API routes |
+| **Database** | Postgres via Neon (`@neondatabase/serverless`) — schema auto-provisions on first request, no migrations to run |
+| **AI** | Claude, OpenAI, and Gemini via structured tool-use, with a curated fast/balanced/deep model catalog per provider |
+| **Semantic memory** | pgvector + OpenAI embeddings for cross-visit patient context retrieval |
+| **Auth** | Email + password (bcrypt) with JWT session cookies; 4-digit PIN for e-signing |
+| **Verification** | Twilio Verify (phone OTP) + Resend (email magic link / OTP) |
+| **PDFs** | Server-rendered via `@react-pdf/renderer` — no headless browser involved |
+| **3D & motion** | React Three Fiber + Drei + postprocessing (bloom) for the hero scene; Framer Motion for UI |
+| **Location** | Server-only Google Places proxy, session-gated, with haversine distance sorting |
+
+---
+
+## 🚀 Running it locally
 
 1. `npm install`
-2. Copy `.env.example` to `.env.local` and fill in:
-   - `DATABASE_URL` — a Neon (or any Postgres) connection string.
-   - `JWT_SECRET` — any long random string.
-   - At least one of `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY`. Providers without
-     a key simply show as "not configured" in Settings — no code changes needed to add one later.
-   - Optional: `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_VERIFY_SERVICE_SID` for phone OTP
-     (via Twilio Verify — Twilio handles code generation/expiry itself), and `RESEND_API_KEY`
-     (+ `RESEND_FROM_EMAIL`) for the email verification link. Without these, "Send verification
-     code/link" fails with a clear error — everything else in Settings still works.
-3. `npm run dev` and open http://localhost:3000.
+2. Copy `.env.example` → `.env.local` and fill in:
+   - `DATABASE_URL` — a Neon (or any Postgres) connection string
+   - `JWT_SECRET` — any long random string
+   - At least one of `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` (providers without
+     a key just show as "not configured" in Settings — no code changes needed to add one later)
+   - Optional: `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_VERIFY_SERVICE_SID` for phone
+     OTP, and `RESEND_API_KEY` (+ `RESEND_FROM_EMAIL`) for email verification — everything else
+     works fine without these
+3. `npm run dev` → open http://localhost:3000
 
-## Deploying to Vercel
+## ☁️ Deploying (this app is live on Vercel)
 
-1. Push this repo to GitHub (or run `vercel` from the CLI directly).
-2. Import the project in Vercel.
-3. In Project Settings → Environment Variables, add `DATABASE_URL`, `JWT_SECRET`, and whichever AI
-   provider key(s) you're using.
-4. Deploy. The database schema is created automatically the first time the API is hit — no
-   separate migration step.
+1. Push the repo to GitHub (or run `vercel` directly from the CLI)
+2. Import the project in Vercel
+3. Add `DATABASE_URL`, `JWT_SECRET`, and whichever AI provider key(s) you're using under
+   Project Settings → Environment Variables
+4. Deploy — the database schema provisions itself on first request, no separate migration step
 
-## Notes
+**Try the live deployment:** **[rxpulselite.vercel.app](https://rxpulselite.vercel.app/)**
 
-- This is a decision-support tool, not an autonomous diagnostician — the UI repeatedly makes
-  clear that the doctor must review and e-sign everything before it becomes a real prescription.
-- Patient data is scoped per doctor account (a doctor only ever sees their own patients).
+---
+
+## ⚠️ A note on scope
+
+RxPulse Lite is a **decision-support tool, not an autonomous diagnostician**. Every AI suggestion
+is exactly that — a suggestion — and the interface is deliberately built to keep reminding the
+doctor of that, right up until they review and e-sign. It's scoped as a focused proof-of-concept
+today; a much larger roadmap (safety plumbing, telemedicine, education/training tools, a
+professional social layer, and payments) is tracked separately for where this could go next.
